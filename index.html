@@ -1,0 +1,59 @@
+<!-- index.html - tiny converter & streamer UI -->
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Bit Bender Image Uploader</title>
+</head>
+<body>
+  <h3>Upload image (will be resized to 320x240)</h3>
+  <input type="file" id="file" accept="image/*"><br><br>
+  <button id="convert">Convert & Download</button>
+  <p id="status"></p>
+  <canvas id="cv" width="320" height="240" style="display:none"></canvas>
+
+<script>
+const fileInput = document.getElementById('file');
+const btn = document.getElementById('convert');
+const status = document.getElementById('status');
+const canvas = document.getElementById('cv');
+const ctx = canvas.getContext('2d');
+
+btn.onclick = async () => {
+  const f = fileInput.files[0];
+  if (!f) { status.innerText = "Choose a file first."; return; }
+  const img = new Image();
+  img.src = URL.createObjectURL(f);
+  await img.decode();
+  ctx.clearRect(0,0,320,240);
+  ctx.drawImage(img, 0, 0, 320, 240);
+
+  let out = "";
+  const imgd = ctx.getImageData(0,0,320,240).data;
+  for (let y=0; y<240; y++){
+    for (let x=0; x<320; x++){
+      let i = (y*320 + x)*4;
+      let r = imgd[i];
+      let g = imgd[i+1];
+      let b = imgd[i+2];
+      // convert to RGB565
+      let rgb565 = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
+      let hex = rgb565.toString(16).toUpperCase();
+      if (hex.length < 4) hex = "0".repeat(4-hex.length) + hex;
+      out += `${x}-${y} 0x${hex}\n`;
+    }
+  }
+
+  // download the file
+  const blob = new Blob([out], {type: 'text/plain'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'image.txt';
+  a.click();
+  URL.revokeObjectURL(url);
+  status.innerText = "Converted. Downloaded image.txt — commit it to your gh-pages or serve it as ?code=esp";
+};
+</script>
+</body>
+</html>
